@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<title>光と音の反応速度測定（別々）</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    text-align: center;
+    margin: 2em;
+  }
+  #stimulus {
+    width: 150px;
+    height: 150px;
+    margin: 2em auto;
+    background-color: #ddd;
+    border-radius: 10px;
+  }
+  #reactionButton {
+    padding: 1em 2em;
+    font-size: 1.2em;
+    margin-top: 1em;
+    cursor: pointer;
+  }
+  button.start {
+    padding: 1em 2em;
+    font-size: 1.2em;
+    margin: 0.5em;
+    cursor: pointer;
+  }
+  #result {
+    margin-top: 1.5em;
+    font-size: 1.2em;
+    white-space: pre-line;
+  }
+</style>
+</head>
+<body>
+
+<h1>光と音の反応速度測定（別々）</h1>
+
+<div id="stimulus"></div>
+
+<button id="reactionButton" disabled>反応！</button><br>
+
+<button id="startLight" class="start">光測定スタート</button>
+<button id="startSound" class="start">音測定スタート</button>
+
+<div id="result"></div>
+
+<script>
+  const stimulusDiv = document.getElementById('stimulus');
+  const reactionBtn = document.getElementById('reactionButton');
+  const startLightBtn = document.getElementById('startLight');
+  const startSoundBtn = document.getElementById('startSound');
+  const resultDiv = document.getElementById('result');
+
+  let startTime = 0;
+  let stimulusType = ''; // 'light' or 'sound'
+  let waitingTimeout = null;
+  let trials = [];
+  let trialCount = 0;
+  const maxTrials = 5;
+  let currentMode = ''; // 'light' or 'sound'
+
+  function playClickSound() {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const oscillator = ctx.createOscillator();
+    const gainNode = ctx.createGain();
+
+    oscillator.type = 'square';
+    oscillator.frequency.value = 800;
+    oscillator.connect(gainNode);
+    gainNode.connect(ctx.destination);
+    gainNode.gain.setValueAtTime(0.2, ctx.currentTime);
+
+    oscillator.start();
+    oscillator.stop(ctx.currentTime + 0.1);
+  }
+
+  function giveStimulus() {
+    if (currentMode === 'light') {
+      stimulusDiv.style.backgroundColor = 'yellow';
+      stimulusType = 'light';
+    } else if (currentMode === 'sound') {
+      playClickSound();
+      stimulusDiv.style.backgroundColor = '#ddd';
+      stimulusType = 'sound';
+    }
+    startTime = performance.now();
+    reactionBtn.disabled = false;
+  }
+
+  function startNextTrial() {
+    stimulusDiv.style.backgroundColor = '#ddd';
+    reactionBtn.disabled = true;
+
+    const delay = 1000 + Math.random() * 2000;
+    waitingTimeout = setTimeout(() => {
+      giveStimulus();
+    }, delay);
+  }
+
+  reactionBtn.addEventListener('click', () => {
+    const reactionTime = performance.now() - startTime;
+    trials.push({type: stimulusType, time: reactionTime});
+    trialCount++;
+
+    resultDiv.textContent = `試行${trialCount}：${stimulusType === 'light' ? '光' : '音'}の反応時間は ${reactionTime.toFixed(1)} ms でした。`;
+
+    stimulusDiv.style.backgroundColor = '#ddd';
+    reactionBtn.disabled = true;
+
+    if (trialCount < maxTrials) {
+      setTimeout(() => {
+        startNextTrial();
+      }, 1000);
+    } else {
+      // 平均反応時間計算
+      const times = trials.map(t => t.time);
+      const avg = times.reduce((a,b) => a + b, 0) / times.length;
+
+      resultDiv.textContent += `\n\n${maxTrials}回の${currentMode === 'light' ? '光' : '音'}の平均反応時間: ${avg.toFixed(1)} ms`;
+
+      // ボタン有効化
+      if(currentMode === 'light') {
+        startLightBtn.disabled = false;
+      } else {
+        startSoundBtn.disabled = false;
+      }
+      currentMode = '';
+    }
+  });
+
+  startLightBtn.addEventListener('click', () => {
+    if (currentMode) return; // 途中なら無視
+    currentMode = 'light';
+    trials = [];
+    trialCount = 0;
+    resultDiv.textContent = '';
+    startLightBtn.disabled = true;
+    startSoundBtn.disabled = true;
+    startNextTrial();
+  });
+
+  startSoundBtn.addEventListener('click', () => {
+    if (currentMode) return;
+    currentMode = 'sound';
+    trials = [];
+    trialCount = 0;
+    resultDiv.textContent = '';
+    startLightBtn.disabled = true;
+    startSoundBtn.disabled = true;
+    startNextTrial();
+  });
+</script>
+
+</body>
+</html>
